@@ -423,10 +423,14 @@ export function formatMoneyCents(
   currency: string | null,
 ): string {
   const code = currency ?? "USD";
+  const hasFractionalUnits = amountCents % 100 !== 0;
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: code,
+      ...(hasFractionalUnits
+        ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        : {}),
     }).format(amountCents / 100);
   } catch {
     return `${(amountCents / 100).toFixed(2)} ${code}`;
