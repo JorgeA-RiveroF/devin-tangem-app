@@ -70,6 +70,8 @@ export default function NgoDashboardPage() {
   const [projTitle, setProjTitle] = useState("");
   const [projDesc, setProjDesc] = useState("");
   const [projLocation, setProjLocation] = useState("");
+  const [projStartsAt, setProjStartsAt] = useState("");
+  const [projEndsAt, setProjEndsAt] = useState("");
   const [draftNeeds, setDraftNeeds] = useState<DraftNeedRow[]>([
     {
       type: "MONEY",
@@ -235,6 +237,8 @@ export default function NgoDashboardPage() {
         title: projTitle.trim(),
         description: projDesc.trim(),
         location: projLocation.trim(),
+        startsAt: projStartsAt ? new Date(projStartsAt).toISOString() : null,
+        endsAt: projEndsAt ? new Date(projEndsAt).toISOString() : null,
         needs: parsedNeeds,
       });
 
@@ -243,6 +247,8 @@ export default function NgoDashboardPage() {
       setProjTitle("");
       setProjDesc("");
       setProjLocation("");
+      setProjStartsAt("");
+      setProjEndsAt("");
       setDraftNeeds([]);
       setActionSuccess(`Project "${res.project.title}" created.`);
     } catch (err) {
@@ -1027,6 +1033,39 @@ export default function NgoDashboardPage() {
                   onChange={(e) => setProjLocation(e.target.value)}
                   className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="proj-starts-at"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Starts at (optional)
+                  </label>
+                  <input
+                    id="proj-starts-at"
+                    type="datetime-local"
+                    value={projStartsAt}
+                    onChange={(e) => setProjStartsAt(e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="proj-ends-at"
+                    className="block text-xs font-medium text-slate-700"
+                  >
+                    Ends at (optional)
+                  </label>
+                  <input
+                    id="proj-ends-at"
+                    type="datetime-local"
+                    value={projEndsAt}
+                    onChange={(e) => setProjEndsAt(e.target.value)}
+                    className="mt-1 block w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm"
+                  />
+                </div>
               </div>
 
               <div>
