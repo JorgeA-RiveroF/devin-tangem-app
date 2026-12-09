@@ -29,6 +29,10 @@ shien-friends connects NGOs/communities with sponsors and individual donors.
 - All external input is validated with Zod. Every endpoint returns typed errors
   `{ error: { code, message } }`.
 - Every mutation checks the caller's role and ownership of the resource (authorization).
+- DO NOT fall back from `TEST_DATABASE_URL` to `DATABASE_URL` in test configs or suites;
+  always isolate and clean up test database records.
+- Critical invariants (state transitions, need capacity, date-range updates) MUST run
+  inside a transaction with row-level locks (`SELECT ... FOR UPDATE`).
 
 ## 3. Verification Loop (Mandatory pre-PR)
 1. `pnpm typecheck`
