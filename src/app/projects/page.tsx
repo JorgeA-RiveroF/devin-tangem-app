@@ -19,9 +19,12 @@ import {
 import { CONTRIBUTION_TYPES, PROJECT_TYPES } from "@/lib/schemas";
 import { TEST_IDS } from "@/lib/test-ids";
 
+const PAGE_SIZE = 20;
+
 export default function ProjectsFeedPage() {
   const [projects, setProjects] = useState<ProjectSummaryDto[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,8 +42,8 @@ export default function ProjectsFeedPage() {
         type: typeFilter || undefined,
         contributionType: contributionTypeFilter || undefined,
         q: searchQuery.trim() || undefined,
-        page: 1,
-        limit: 20,
+        page,
+        limit: PAGE_SIZE,
       });
       setProjects(data.items);
       setTotal(data.total);
@@ -53,7 +56,7 @@ export default function ProjectsFeedPage() {
     } finally {
       setLoading(false);
     }
-  }, [typeFilter, contributionTypeFilter, searchQuery]);
+  }, [typeFilter, contributionTypeFilter, searchQuery, page]);
 
   useEffect(() => {
     void fetchProjects();
@@ -63,7 +66,10 @@ export default function ProjectsFeedPage() {
     setTypeFilter("");
     setContributionTypeFilter("");
     setSearchQuery("");
+    setPage(1);
   }
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const hasFilters = Boolean(
     typeFilter || contributionTypeFilter || searchQuery.trim(),
@@ -107,7 +113,10 @@ export default function ProjectsFeedPage() {
               type="search"
               placeholder="Search by title, description, or location…"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
               className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
           </div>
@@ -123,9 +132,10 @@ export default function ProjectsFeedPage() {
               id="feed-type"
               data-testid={TEST_IDS.feed.typeFilter}
               value={typeFilter}
-              onChange={(e) =>
-                setTypeFilter(e.target.value as ProjectType | "")
-              }
+              onChange={(e) => {
+                setTypeFilter(e.target.value as ProjectType | "");
+                setPage(1);
+              }}
               className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             >
               <option value="">All types</option>
@@ -148,11 +158,12 @@ export default function ProjectsFeedPage() {
               id="feed-need-type"
               data-testid={TEST_IDS.feed.contributionTypeFilter}
               value={contributionTypeFilter}
-              onChange={(e) =>
+              onChange={(e) => {
                 setContributionTypeFilter(
                   e.target.value as ContributionType | "",
-                )
-              }
+                );
+                setPage(1);
+              }}
               className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
             >
               <option value="">All needs</option>
@@ -323,6 +334,36 @@ export default function ProjectsFeedPage() {
             );
           })}
         </div>
+      )}
+
+      {!loading && !error && totalPages > 1 && (
+        <nav
+          aria-label="Project feed pagination"
+          className="flex items-center justify-between border-t border-slate-200 pt-4"
+        >
+          <p className="text-sm text-slate-600">
+            Page <strong className="text-slate-900">{page}</strong> of{" "}
+            <strong className="text-slate-900">{totalPages}</strong>
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </nav>
       )}
     </div>
   );
