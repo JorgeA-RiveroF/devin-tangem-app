@@ -474,5 +474,113 @@ describe("Service integration tests (PostgreSQL)", () => {
         409,
       );
     });
+
+    it("serializes concurrent approvals and terminal transitions without overcommitting or overwriting", async () => {
+      const org = await createOrganization(SEED_IDS.users.ngoAdmin1, {
+        name: "Concurrency Test Org",
+        slug: `concurrency-org-${RUN_TAG}`,
+        description: "",
+        contactEmail: "concurrency@example.org",
+      });
+      createdOrgIds.push(org.id);
+
+      const project = await createProject(SEED_IDS.users.ngoAdmin1, {
+        organizationId: org.id,
+        type: "PROJECT",
+        status: "PUBLISHED",
+        title: "Concurrent Need Project",
+        description: "Tests concurrent approvals",
+        location: "Remote",
+        needs: [
+          {
+            type: "SWAG",
+            description: "Limited hoodies",
+            targetQuantity: 10,
+          },
+        ],
+      });
+
+      const swagNeed = project.needs[0]!;
+
+      const offer1 = await createContribution(SEED_IDS.users.sponsor1, project.id, {
+        needId: swagNeed.id,
+        type: "SWAG",
+        quantity: 7,
+        notes: "Offer 1",
+      });
+      const offer2 = await createContribution(SEED_IDS.users.sponsor2, project.id, {
+        needId: swagNeed.id,
+        type: "SWAG",
+        quantity: 7,
+        notes: "Offer 2",
+      });
+
+      const ngoActor = {
+        userId: SEED_IDS.users.ngoAdmin1,
+        email: "admin@codeforgood.org",
+        name: "Elena Morales",
+        role: "NGO_ADMIN" as const,
+      };
+
+      const approvalResults = await Promise.allSettled([
+        transitionContributionStatus(ngoActor, offer1.id, "ACCEPTED"),
+        transitionContributionStatus(ngoActor, offer2.id, "ACCEPTED"),
+      ]);
+
+      const succeededApprovals = approvalResults.filter(
+        (r) => r.status === "fulfilled",
+      );
+      const rejectedApprovals = approvalResults.filter(
+        (r) => r.status === "rejected",
+      );
+      expect(succeededApprovals).toHaveLength(1);
+      expect(rejectedApprovals).toHaveLength(1);
+      expect((rejectedApprovals[0]!.reason as AppError).code).toBe(
+        "EXCEEDS_REMAINING",
+      );
+
+      // Now race FULFILLED vs CANCELLED on the accepted contribution
+      const acceptedOffer = (
+        succeededApprovals[0] as PromiseFulfilledResult<
+          Awaited<ReturnType<typeof transitionContributionStatus>>
+        >
+      ).value;
+      const contributorActor =
+        acceptedOffer.contributorId === SEED_IDS.users.sponsor1
+          ? {
+              userId: SEED_IDS.users.sponsor1,
+              email: "sponsor@acmetech.com",
+              name: "Sofia Park",
+              role: "SPONSOR" as const,
+            }
+          : {
+              userId: SEED_IDS.users.sponsor2,
+              email: "sponsor@cloudnova.io",
+              name: "David Kim",
+              role: "SPONSOR" as const,
+            };
+
+      const terminalRace = await Promise.allSettled([
+        transitionContributionStatus(ngoActor, acceptedOffer.id, "FULFILLED"),
+        transitionContributionStatus(
+          contributorActor,
+          acceptedOffer.id,
+          "CANCELLED",
+        ),
+      ]);
+
+      const fulfilledCount = terminalRace.filter(
+        (r) => r.status === "fulfilled",
+      ).length;
+      const rejectedCount = terminalRace.filter(
+        (r) => r.status === "rejected",
+      ).length;
+      expect(fulfilledCount).toBe(1);
+      expect(rejectedCount).toBe(1);
+      const raceError = (
+        terminalRace.find((r) => r.status === "rejected") as PromiseRejectedResult
+      ).reason as AppError;
+      expect(raceError.code).toBe("INVALID_TRANSITION");
+    });
   });
 });

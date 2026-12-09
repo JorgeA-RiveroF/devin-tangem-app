@@ -104,8 +104,9 @@ async function assertNeedCapacity(
   needId: string,
   offeredValue: number,
   database: Database,
+  options: { lockNeed?: boolean } = {},
 ): Promise<void> {
-  const [need] = await database
+  const baseQuery = database
     .select({
       id: needs.id,
       type: needs.type,
@@ -113,8 +114,11 @@ async function assertNeedCapacity(
       targetAmountCents: needs.targetAmountCents,
     })
     .from(needs)
-    .where(eq(needs.id, needId))
-    .limit(1);
+    .where(eq(needs.id, needId));
+
+  const [need] = options.lockNeed
+    ? await baseQuery.for("update").limit(1)
+    : await baseQuery.limit(1);
 
   if (!need) {
     throw new AppError("NOT_FOUND", "Need not found");
@@ -380,89 +384,114 @@ export async function transitionContributionStatus(
     throw new AppError("FORBIDDEN", "User does not have an assigned role");
   }
 
-  const [found] = await database
-    .select({
-      id: contributions.id,
-      projectId: contributions.projectId,
-      needId: contributions.needId,
-      contributorId: contributions.contributorId,
-      type: contributions.type,
-      status: contributions.status,
-      quantity: contributions.quantity,
-      amountCents: contributions.amountCents,
-      currency: contributions.currency,
-      notes: contributions.notes,
-      organizationId: projects.organizationId,
-      projectStatus: projects.status,
-    })
-    .from(contributions)
-    .innerJoin(projects, eq(contributions.projectId, projects.id))
-    .where(eq(contributions.id, contributionId))
-    .limit(1);
+  return database.transaction(async (tx) => {
+    const [lockedContribution] = await tx
+      .select({
+        id: contributions.id,
+        projectId: contributions.projectId,
+        needId: contributions.needId,
+        contributorId: contributions.contributorId,
+        type: contributions.type,
+        status: contributions.status,
+        quantity: contributions.quantity,
+        amountCents: contributions.amountCents,
+        currency: contributions.currency,
+        notes: contributions.notes,
+      })
+      .from(contributions)
+      .where(eq(contributions.id, contributionId))
+      .for("update")
+      .limit(1);
 
-  if (!found) {
-    throw new AppError("NOT_FOUND", "Contribution not found");
-  }
+    if (!lockedContribution) {
+      throw new AppError("NOT_FOUND", "Contribution not found");
+    }
 
-  const isOwningNgoAdmin =
-    actor.role === "NGO_ADMIN" &&
-    (await isOrganizationMember(actor.userId, found.organizationId, database));
-  const isContributor = found.contributorId === actor.userId;
+    const [project] = await tx
+      .select({
+        organizationId: projects.organizationId,
+        status: projects.status,
+      })
+      .from(projects)
+      .where(eq(projects.id, lockedContribution.projectId))
+      .limit(1);
 
-  if (!isOwningNgoAdmin && !isContributor) {
-    throw new AppError(
-      "FORBIDDEN",
-      "You do not have permission to update this contribution",
-    );
-  }
+    if (!project) {
+      throw new AppError("NOT_FOUND", "Project not found");
+    }
 
-  const actorRole: TransitionActorRole = isOwningNgoAdmin
-    ? "NGO_ADMIN"
-    : "CONTRIBUTOR";
+    const isOwningNgoAdmin =
+      actor.role === "NGO_ADMIN" &&
+      (await isOrganizationMember(actor.userId, project.organizationId, tx));
+    const isContributor = lockedContribution.contributorId === actor.userId;
 
-  assertValidContributionTransition({
-    from: found.status,
-    to: targetStatus,
-    actor: actorRole,
-  });
-
-  if (targetStatus === "ACCEPTED" && found.needId !== null) {
-    if (found.projectStatus !== "PUBLISHED") {
+    if (!isOwningNgoAdmin && !isContributor) {
       throw new AppError(
-        "NEED_ALREADY_COVERED",
-        "Cannot accept contributions on an unpublished or closed project",
+        "FORBIDDEN",
+        "You do not have permission to update this contribution",
       );
     }
-    const offeredValue =
-      found.type === "MONEY" ? (found.amountCents ?? 0) : (found.quantity ?? 0);
-    await assertNeedCapacity(found.needId, offeredValue, database);
-  }
 
-  const [updated] = await database
-    .update(contributions)
-    .set({
-      status: targetStatus,
-      updatedAt: new Date(),
-    })
-    .where(eq(contributions.id, contributionId))
-    .returning({
-      id: contributions.id,
-      projectId: contributions.projectId,
-      needId: contributions.needId,
-      contributorId: contributions.contributorId,
-      type: contributions.type,
-      status: contributions.status,
-      quantity: contributions.quantity,
-      amountCents: contributions.amountCents,
-      currency: contributions.currency,
-      notes: contributions.notes,
-      createdAt: contributions.createdAt,
-      updatedAt: contributions.updatedAt,
+    const actorRole: TransitionActorRole = isOwningNgoAdmin
+      ? "NGO_ADMIN"
+      : "CONTRIBUTOR";
+
+    assertValidContributionTransition({
+      from: lockedContribution.status,
+      to: targetStatus,
+      actor: actorRole,
     });
 
-  if (!updated) {
-    throw new AppError("INTERNAL_ERROR", "Failed to update contribution");
-  }
+    if (targetStatus === "ACCEPTED" && lockedContribution.needId !== null) {
+      if (project.status !== "PUBLISHED") {
+        throw new AppError(
+          "NEED_ALREADY_COVERED",
+          "Cannot accept contributions on an unpublished or closed project",
+        );
+      }
+      const offeredValue =
+        lockedContribution.type === "MONEY"
+          ? (lockedContribution.amountCents ?? 0)
+          : (lockedContribution.quantity ?? 0);
+      await assertNeedCapacity(lockedContribution.needId, offeredValue, tx, {
+        lockNeed: true,
+      });
+    }
 
-  return updated;
+    const [updated] = await tx
+      .update(contributions)
+      .set({
+        status: targetStatus,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(contributions.id, contributionId),
+          eq(contributions.status, lockedContribution.status),
+        ),
+      )
+      .returning({
+        id: contributions.id,
+        projectId: contributions.projectId,
+        needId: contributions.needId,
+        contributorId: contributions.contributorId,
+        type: contributions.type,
+        status: contributions.status,
+        quantity: contributions.quantity,
+        amountCents: contributions.amountCents,
+        currency: contributions.currency,
+        notes: contributions.notes,
+        createdAt: contributions.createdAt,
+        updatedAt: contributions.updatedAt,
+      });
+
+    if (!updated) {
+      throw new AppError(
+        "INVALID_TRANSITION",
+        "Contribution status changed concurrently",
+      );
+    }
+
+    return updated;
+  });
 }
