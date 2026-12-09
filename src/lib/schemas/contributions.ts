@@ -3,6 +3,7 @@ import {
   contributionStatusSchema,
   contributionTypeSchema,
   currencySchema,
+  positivePgIntSchema,
   uuidSchema,
 } from "./common";
 
@@ -10,8 +11,8 @@ export const createContributionSchema = z
   .object({
     needId: uuidSchema.nullable().optional(),
     type: contributionTypeSchema,
-    quantity: z.number().int().positive().optional(),
-    amountCents: z.number().int().positive().optional(),
+    quantity: positivePgIntSchema.optional(),
+    amountCents: positivePgIntSchema.optional(),
     currency: currencySchema.optional(),
     notes: z.string().trim().max(2000).default(""),
   })

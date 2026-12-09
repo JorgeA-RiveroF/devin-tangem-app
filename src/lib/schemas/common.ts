@@ -36,6 +36,14 @@ export const needParamSchema = z.object({
   needId: uuidSchema,
 });
 
+export const PG_INT_MAX = 2_147_483_647;
+
+export const positivePgIntSchema = z
+  .number()
+  .int()
+  .positive()
+  .max(PG_INT_MAX, `Must be at most ${PG_INT_MAX}`);
+
 const VALID_ISO_4217_CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
 
 export const currencySchema = z

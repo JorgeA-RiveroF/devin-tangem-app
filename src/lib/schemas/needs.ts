@@ -1,12 +1,16 @@
 import { z } from "zod";
-import { contributionTypeSchema, currencySchema } from "./common";
+import {
+  contributionTypeSchema,
+  currencySchema,
+  positivePgIntSchema,
+} from "./common";
 
 export const createNeedSchema = z
   .object({
     type: contributionTypeSchema,
     description: z.string().trim().min(1, "Description is required").max(500),
-    targetQuantity: z.number().int().positive().optional(),
-    targetAmountCents: z.number().int().positive().optional(),
+    targetQuantity: positivePgIntSchema.optional(),
+    targetAmountCents: positivePgIntSchema.optional(),
     currency: currencySchema.optional(),
   })
   .superRefine((data, ctx) => {
