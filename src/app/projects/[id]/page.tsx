@@ -26,22 +26,31 @@ export default function ProjectDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [selectedNeedId, setSelectedNeedId] = useState<string | null>(null);
 
-  const loadProject = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await apiClient.getProject(projectId);
-      setProject(data.project);
-    } catch (err) {
-      if (err instanceof ApiClientError) {
-        setError(err.message);
-      } else {
-        setError("Failed to load project details.");
+  const loadProject = useCallback(
+    async (options: { silent?: boolean } = {}) => {
+      if (!options.silent) {
+        setLoading(true);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [projectId]);
+      setError(null);
+      try {
+        const data = await apiClient.getProject(projectId);
+        setProject(data.project);
+      } catch (err) {
+        if (!options.silent) {
+          if (err instanceof ApiClientError) {
+            setError(err.message);
+          } else {
+            setError("Failed to load project details.");
+          }
+        }
+      } finally {
+        if (!options.silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [projectId],
+  );
 
   useEffect(() => {
     void loadProject();
@@ -190,7 +199,7 @@ export default function ProjectDetailPage() {
             needs={project.needs}
             selectedNeedId={selectedNeedId}
             onSelectNeedId={setSelectedNeedId}
-            onSuccess={() => void loadProject()}
+            onSuccess={() => void loadProject({ silent: true })}
           />
         </aside>
       </div>
