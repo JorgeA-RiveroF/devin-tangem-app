@@ -90,6 +90,9 @@ export default function NgoDashboardPage() {
   const [addingNeed, setAddingNeed] = useState(false);
 
   const [transitioningId, setTransitioningId] = useState<string | null>(null);
+  const [updatingProjectId, setUpdatingProjectId] = useState<string | null>(
+    null,
+  );
   const contribReqRef = useRef(0);
 
   const loadDashboard = useCallback(async () => {
@@ -289,6 +292,30 @@ export default function NgoDashboardPage() {
       );
     } finally {
       setAddingNeed(false);
+    }
+  }
+
+  async function handleUpdateProjectStatus(
+    projectId: string,
+    status: ProjectStatus,
+  ) {
+    setActionError(null);
+    setActionSuccess(null);
+    setUpdatingProjectId(projectId);
+    try {
+      const res = await apiClient.updateProject(projectId, { status });
+      setProjects((prev) =>
+        prev.map((p) => (p.id === projectId ? res.project : p)),
+      );
+      setActionSuccess(`Project "${res.project.title}" marked as ${status}.`);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Could not update project status.",
+      );
+    } finally {
+      setUpdatingProjectId(null);
     }
   }
 
@@ -562,13 +589,42 @@ export default function NgoDashboardPage() {
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/projects/${project.id}`}
                             className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             Public page
                           </Link>
+                          {project.status !== "PUBLISHED" ? (
+                            <button
+                              type="button"
+                              disabled={updatingProjectId === project.id}
+                              onClick={() =>
+                                void handleUpdateProjectStatus(
+                                  project.id,
+                                  "PUBLISHED",
+                                )
+                              }
+                              className="rounded-md bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                            >
+                              Publish
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={updatingProjectId === project.id}
+                              onClick={() =>
+                                void handleUpdateProjectStatus(
+                                  project.id,
+                                  "CLOSED",
+                                )
+                              }
+                              className="rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-60"
+                            >
+                              Close
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setSelectedProjectId(project.id)}
