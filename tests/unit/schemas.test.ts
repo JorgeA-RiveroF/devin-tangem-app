@@ -44,6 +44,14 @@ describe("Zod schemas", () => {
           currency: "usd",
         }).success,
       ).toBe(false);
+
+      expect(
+        createContributionSchema.safeParse({
+          type: "MONEY",
+          amountCents: 5000,
+          currency: "ZZZ",
+        }).success,
+      ).toBe(false);
     });
 
     it("rejects extra payment/card fields via strict schema", () => {

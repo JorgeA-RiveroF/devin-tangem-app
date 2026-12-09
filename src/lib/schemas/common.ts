@@ -36,10 +36,16 @@ export const needParamSchema = z.object({
   needId: uuidSchema,
 });
 
+const VALID_ISO_4217_CURRENCIES = new Set(Intl.supportedValuesOf("currency"));
+
 export const currencySchema = z
   .string()
   .trim()
-  .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter uppercase ISO 4217 code");
+  .regex(/^[A-Z]{3}$/, "Currency must be a 3-letter uppercase ISO 4217 code")
+  .refine(
+    (code) => VALID_ISO_4217_CURRENCIES.has(code),
+    "Currency must be a valid ISO 4217 code",
+  );
 
 export const optionalUrlSchema = z
   .string()
