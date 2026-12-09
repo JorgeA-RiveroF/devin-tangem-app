@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   ContributionStatusBadge,
   ContributionTypeBadge,
@@ -84,6 +90,7 @@ export default function NgoDashboardPage() {
   const [addingNeed, setAddingNeed] = useState(false);
 
   const [transitioningId, setTransitioningId] = useState<string | null>(null);
+  const contribReqRef = useRef(0);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -132,23 +139,30 @@ export default function NgoDashboardPage() {
   }, [loadDashboard]);
 
   const loadContributions = useCallback(async (projectId: string | null) => {
+    const reqId = ++contribReqRef.current;
     if (!projectId) {
       setContributions([]);
+      setContribsLoading(false);
       return;
     }
+    setContributions([]);
     setContribsLoading(true);
     setActionError(null);
     try {
       const res = await apiClient.listProjectContributions(projectId);
+      if (contribReqRef.current !== reqId) return;
       setContributions(res.contributions);
     } catch (err) {
+      if (contribReqRef.current !== reqId) return;
       setActionError(
         err instanceof ApiClientError
           ? err.message
           : "Failed to load incoming contributions.",
       );
     } finally {
-      setContribsLoading(false);
+      if (contribReqRef.current === reqId) {
+        setContribsLoading(false);
+      }
     }
   }, []);
 
