@@ -448,8 +448,8 @@ export async function updateProject(
         ? { description: input.description }
         : {}),
       ...(input.location !== undefined ? { location: input.location } : {}),
-      startsAt: nextStartsAt,
-      endsAt: nextEndsAt,
+      ...(input.startsAt !== undefined ? { startsAt: nextStartsAt } : {}),
+      ...(input.endsAt !== undefined ? { endsAt: nextEndsAt } : {}),
       updatedAt: new Date(),
     })
     .where(eq(projects.id, projectId))
