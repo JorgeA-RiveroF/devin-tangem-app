@@ -207,7 +207,7 @@ export default function NgoDashboardPage() {
             : {
                 type: row.type,
                 description: row.description.trim(),
-                targetQuantity: Number.parseInt(row.targetQuantity, 10),
+                targetQuantity: Number(row.targetQuantity.trim()),
               },
         );
 
@@ -257,7 +257,7 @@ export default function NgoDashboardPage() {
           : {
               type: newNeedType,
               description: newNeedDesc.trim(),
-              targetQuantity: Number.parseInt(newNeedQty, 10),
+              targetQuantity: Number(newNeedQty.trim()),
             };
       const res = await apiClient.createNeed(selectedProjectId, payload);
       setProjects((prev) =>

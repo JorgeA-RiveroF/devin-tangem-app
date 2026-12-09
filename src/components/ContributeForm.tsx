@@ -111,7 +111,7 @@ export function ContributeForm({
           notes: notes.trim(),
         });
       } else {
-        const parsedQty = Number.parseInt(quantity, 10);
+        const parsedQty = Number(quantity.trim());
         if (!Number.isInteger(parsedQty) || parsedQty <= 0) {
           setError("Please enter a valid positive whole-number quantity.");
           setSubmitting(false);
