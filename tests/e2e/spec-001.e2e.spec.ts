@@ -4,7 +4,11 @@ import {
   test,
   type APIRequestContext,
 } from "@playwright/test";
+import { Pool } from "pg";
 
+const TEST_DATABASE_URL =
+  process.env.TEST_DATABASE_URL ??
+  "postgresql://postgres:postgres@localhost:5432/shien_friends_test";
 const RUN_TAG = `qa-e2e-${Date.now()}`;
 const PASSWORD = "Password123!";
 
@@ -147,6 +151,29 @@ test.describe.serial("SPEC-001-mvp E2E Suite (live Next.js server)", () => {
       donor1?.ctx.dispose(),
       donor2?.ctx.dispose(),
     ]);
+
+    const cleanupPool = new Pool({ connectionString: TEST_DATABASE_URL });
+    try {
+      if (org1Id) {
+        await cleanupPool.query("DELETE FROM organizations WHERE id = $1", [
+          org1Id,
+        ]);
+      }
+      const userIds = [
+        ngo1?.userId,
+        ngo2?.userId,
+        sponsor?.userId,
+        donor1?.userId,
+        donor2?.userId,
+      ].filter((id): id is string => Boolean(id));
+      if (userIds.length > 0) {
+        await cleanupPool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [
+          userIds,
+        ]);
+      }
+    } finally {
+      await cleanupPool.end();
+    }
   });
 
   test("(1) NGO publishes a project with SPEAKER, VENUE, and MONEY needs", async () => {

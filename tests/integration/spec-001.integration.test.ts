@@ -28,7 +28,6 @@ import { upsertSponsorProfile } from "@/services/sponsors";
 
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
-  process.env.DATABASE_URL ??
   "postgresql://postgres:postgres@localhost:5432/shien_friends_test";
 
 const testPool = new Pool({ connectionString: TEST_DATABASE_URL });

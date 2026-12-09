@@ -4,7 +4,6 @@ const PORT = Number(process.env.PLAYWRIGHT_PORT ?? 3100);
 const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${PORT}`;
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
-  process.env.DATABASE_URL ??
   "postgresql://postgres:postgres@localhost:5432/shien_friends_test";
 
 export default defineConfig({
