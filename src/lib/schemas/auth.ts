@@ -6,7 +6,10 @@ export const registerSchema = z.object({
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
-    .max(128, "Password must be at most 128 characters"),
+    .refine(
+      (value) => Buffer.byteLength(value, "utf8") <= 72,
+      "Password must be at most 72 UTF-8 bytes",
+    ),
   name: z.string().trim().min(1, "Name is required").max(120),
   role: userRoleSchema,
 });

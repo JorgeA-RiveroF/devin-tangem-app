@@ -129,6 +129,26 @@ describe("Zod schemas", () => {
       expect(parsed.email).toBe("user@example.com");
     });
 
+    it("rejects passwords exceeding bcrypt 72-byte UTF-8 limit", () => {
+      expect(
+        registerSchema.safeParse({
+          email: "long@example.com",
+          password: "a".repeat(73),
+          name: "Long Pass",
+          role: "DONOR",
+        }).success,
+      ).toBe(false);
+
+      expect(
+        registerSchema.safeParse({
+          email: "multibyte@example.com",
+          password: "é".repeat(37), // 74 UTF-8 bytes
+          name: "Multi Byte",
+          role: "DONOR",
+        }).success,
+      ).toBe(false);
+    });
+
     it("enforces kebab-case slug in createOrganizationSchema", () => {
       expect(
         createOrganizationSchema.safeParse({
