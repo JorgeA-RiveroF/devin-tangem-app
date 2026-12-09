@@ -71,7 +71,7 @@ export const listContributionsQuerySchema = z.object({
 });
 
 export const transitionContributionSchema = z.object({
-  status: z.enum(["ACCEPTED", "REJECTED", "CANCELLED", "FULFILLED"]),
+  status: contributionStatusSchema,
 });
 
 export type CreateContributionInput = z.infer<typeof createContributionSchema>;

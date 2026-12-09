@@ -175,13 +175,16 @@ describe("Zod schemas", () => {
       ).toBe(false);
     });
 
-    it("only allows target statuses ACCEPTED, REJECTED, CANCELLED, FULFILLED", () => {
+    it("accepts all valid contribution statuses so state machine handles invalid transitions with 409", () => {
       expect(
         transitionContributionSchema.safeParse({ status: "OFFERED" }).success,
-      ).toBe(false);
+      ).toBe(true);
       expect(
         transitionContributionSchema.safeParse({ status: "FULFILLED" }).success,
       ).toBe(true);
+      expect(
+        transitionContributionSchema.safeParse({ status: "UNKNOWN" }).success,
+      ).toBe(false);
     });
   });
 });
