@@ -237,8 +237,10 @@ export default function NgoDashboardPage() {
         title: projTitle.trim(),
         description: projDesc.trim(),
         location: projLocation.trim(),
-        startsAt: projStartsAt ? new Date(projStartsAt).toISOString() : null,
-        endsAt: projEndsAt ? new Date(projEndsAt).toISOString() : null,
+        startsAt: projStartsAt
+          ? new Date(projStartsAt).toISOString()
+          : undefined,
+        endsAt: projEndsAt ? new Date(projEndsAt).toISOString() : undefined,
         needs: parsedNeeds,
       });
 
